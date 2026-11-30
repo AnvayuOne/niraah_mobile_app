@@ -3845,5 +3845,77 @@
   "appearanceSystem": "Match phone",
   "appearanceLight": "Light",
   "appearanceDark": "Dark",
-  "appearanceHint": "Dark mode is easier on the eyes at night."
+  "appearanceHint": "Dark mode is easier on the eyes at night.",
+  "mealsAddByHand": "Add by hand",
+  "manualTitle": "Add a meal by hand",
+  "manualSearchHint": "Search a dish, e.g. poha, dal, roti",
+  "manualSearchShort": "Type at least 2 letters to search.",
+  "manualYourMeal": "Your meal",
+  "manualEmpty": "Search above and tap a dish to add it.",
+  "manualWhen": "When did you eat it?",
+  "manualToday": "Today, {time}",
+  "@manualToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "manualEstimateTitle": "About this much",
+  "manualEstimateNote": "An estimate from the food table. The exact figures are worked out when you save.",
+  "manualSave": "Save this meal",
+  "manualSaveInactive": "Add a dish to save",
+  "manualLess": "Less",
+  "manualMore": "More",
+  "manualFuture": "Choose a time that has already passed.",
+  "todayPlanSomethingElse": "I ate something else",
+  "myDayTitle": "My day",
+  "myDayEnergy": "Energy",
+  "myDayProtein": "Protein",
+  "myDayCarbs": "Carbs",
+  "myDayFat": "Fat",
+  "myDayFibre": "Fibre",
+  "myDayOf": "{eaten} of {target}",
+  "@myDayOf": {
+    "placeholders": {
+      "eaten": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "myDayLeft": "{amount} left",
+  "@myDayLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "myDayReached": "Reached",
+  "myDayNoTargets": "When your dietitian sets day targets, you will see how much is left here.",
+  "myDayAddMore": "You can add a meal any time today.",
+  "notifMealTitle": "{meal} time",
+  "@notifMealTitle": {
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMealBody": "Today's plan: {dishes}",
+  "@notifMealBody": {
+    "placeholders": {
+      "dishes": {
+        "type": "String"
+      }
+    }
+  },
+  "notifDayTitle": "Niraah",
+  "notifDayBody": "Your day's summary is ready",
+  "notifDiscreet": "You have a new notification",
+  "daySummarySetting": "Day summary",
+  "daySummarySettingNote": "A note at this time on days you logged a meal. It never shows what you ate."
 }

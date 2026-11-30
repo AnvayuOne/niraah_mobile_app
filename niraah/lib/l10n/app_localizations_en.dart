@@ -6622,4 +6622,119 @@ class SEn extends S {
 
   @override
   String get appearanceHint => 'Dark mode is easier on the eyes at night.';
+
+  @override
+  String get mealsAddByHand => 'Add by hand';
+
+  @override
+  String get manualTitle => 'Add a meal by hand';
+
+  @override
+  String get manualSearchHint => 'Search a dish, e.g. poha, dal, roti';
+
+  @override
+  String get manualSearchShort => 'Type at least 2 letters to search.';
+
+  @override
+  String get manualYourMeal => 'Your meal';
+
+  @override
+  String get manualEmpty => 'Search above and tap a dish to add it.';
+
+  @override
+  String get manualWhen => 'When did you eat it?';
+
+  @override
+  String manualToday(String time) {
+    return 'Today, $time';
+  }
+
+  @override
+  String get manualEstimateTitle => 'About this much';
+
+  @override
+  String get manualEstimateNote =>
+      'An estimate from the food table. The exact figures are worked out when you save.';
+
+  @override
+  String get manualSave => 'Save this meal';
+
+  @override
+  String get manualSaveInactive => 'Add a dish to save';
+
+  @override
+  String get manualLess => 'Less';
+
+  @override
+  String get manualMore => 'More';
+
+  @override
+  String get manualFuture => 'Choose a time that has already passed.';
+
+  @override
+  String get todayPlanSomethingElse => 'I ate something else';
+
+  @override
+  String get myDayTitle => 'My day';
+
+  @override
+  String get myDayEnergy => 'Energy';
+
+  @override
+  String get myDayProtein => 'Protein';
+
+  @override
+  String get myDayCarbs => 'Carbs';
+
+  @override
+  String get myDayFat => 'Fat';
+
+  @override
+  String get myDayFibre => 'Fibre';
+
+  @override
+  String myDayOf(String eaten, String target) {
+    return '$eaten of $target';
+  }
+
+  @override
+  String myDayLeft(String amount) {
+    return '$amount left';
+  }
+
+  @override
+  String get myDayReached => 'Reached';
+
+  @override
+  String get myDayNoTargets =>
+      'When your dietitian sets day targets, you will see how much is left here.';
+
+  @override
+  String get myDayAddMore => 'You can add a meal any time today.';
+
+  @override
+  String notifMealTitle(String meal) {
+    return '$meal time';
+  }
+
+  @override
+  String notifMealBody(String dishes) {
+    return 'Today\'s plan: $dishes';
+  }
+
+  @override
+  String get notifDayTitle => 'Niraah';
+
+  @override
+  String get notifDayBody => 'Your day\'s summary is ready';
+
+  @override
+  String get notifDiscreet => 'You have a new notification';
+
+  @override
+  String get daySummarySetting => 'Day summary';
+
+  @override
+  String get daySummarySettingNote =>
+      'A note at this time on days you logged a meal. It never shows what you ate.';
 }

@@ -38,6 +38,7 @@ import '../features/labs/domain/labs.dart';
 import '../features/me/data/api_me_repository.dart';
 import '../features/me/domain/me.dart';
 import '../features/meals/data/api_meals_repository.dart';
+import '../features/meals/data/meal_notifier.dart';
 import '../features/meals/domain/meals.dart';
 import '../features/messaging/messaging.dart';
 import '../features/plans/data/api_plans_repository.dart';
@@ -73,6 +74,8 @@ void registerApiRepositories(GetIt getIt) {
     ..registerLazySingleton<SymptomsRepository>(() => ApiSymptomsRepository(getIt<NiraahApi>()))
     ..registerLazySingleton<ChatRepository>(() => ApiChatRepository(getIt<NiraahApi>()))
     ..registerLazySingleton<MealsRepository>(() => ApiMealsRepository(getIt<NiraahApi>()))
+    // Meal-time reminders and the day summary, scheduled on the phone (spec 010 §6c rule 4).
+    ..registerLazySingleton<MealNotifier>(() => LocalMealNotifier(getIt<MealsRepository>()))
     ..registerLazySingleton<DietPlanRepository>(() => ApiDietPlanRepository(getIt<NiraahApi>()))
     ..registerLazySingleton<DoctorRepository>(() => ApiDoctorRepository(getIt<NiraahApi>()))
     // The rest of the member workspace (spec 010 §7, §9, §10-§13).

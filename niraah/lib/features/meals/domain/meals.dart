@@ -90,15 +90,71 @@ class ScanLimit extends ScanResult {
 }
 
 class FoodOption extends Equatable {
-  const FoodOption({required this.id, required this.name, required this.regionalNames});
+  const FoodOption({required this.id, required this.name, required this.regionalNames, this.householdUnits = const <String, double>{}, this.per100g});
 
   final String id;
   final String name;
   final List<String> regionalNames;
 
+  /// Grams in one household unit of this food (`{"katori": 150}`), from the food table.
+  final Map<String, double> householdUnits;
+
+  /// Nutrients per 100 g, for the running totals while she logs by hand (spec 010 §6c rule 1). Energy is null when
+  /// calorie content is suppressed for her.
+  final Nutrients? per100g;
+
+  /// Units she can choose for this food: its household units first, then "serving" as a fallback.
+  List<String> get units => householdUnits.isEmpty ? portionUnits : <String>[...householdUnits.keys, if (!householdUnits.containsKey('serving')) 'serving'];
+
+  /// An estimate of what [count] [unit] gives, or null when the grams of that unit are unknown.
+  Nutrients? estimate(double count, String unit) {
+    final double? g = householdUnits[unit];
+    if (g == null || per100g == null) return null;
+    final double f = g * count / 100;
+    final Nutrients n = per100g!;
+    return Nutrients(
+      energyKcal: n.energyKcal == null ? null : n.energyKcal! * f,
+      proteinG: n.proteinG * f,
+      carbohydrateG: n.carbohydrateG * f,
+      fatG: n.fatG * f,
+      fibreG: n.fibreG * f,
+    );
+  }
+
   @override
-  List<Object?> get props => <Object?>[id, name, regionalNames];
+  List<Object?> get props => <Object?>[id, name, regionalNames, householdUnits, per100g];
 }
+
+/// Adds nutrients up; energy stays null when any part has it hidden.
+Nutrients addNutrients(Iterable<Nutrients> all) {
+  double? kcal = 0;
+  double p = 0, c = 0, f = 0, fi = 0;
+  for (final Nutrients n in all) {
+    kcal = (kcal == null || n.energyKcal == null) ? null : kcal + n.energyKcal!;
+    p += n.proteinG;
+    c += n.carbohydrateG;
+    f += n.fatG;
+    fi += n.fibreG;
+  }
+  return Nutrients(energyKcal: kcal, proteinG: p, carbohydrateG: c, fatG: f, fibreG: fi);
+}
+
+/// A day target from her dietitian's meal plan (spec 012 §4): a range, either end may be open.
+class TargetRange extends Equatable {
+  const TargetRange({this.min, this.max});
+
+  final double? min;
+  final double? max;
+
+  /// What is left to reach the bottom of the range; 0 once reached.
+  double left(double eaten) => min == null ? 0 : (min! - eaten).clamp(0, double.infinity).toDouble();
+
+  @override
+  List<Object?> get props => <Object?>[min, max];
+}
+
+/// Target keys as the server names them (packages/core dietitian TARGET_KEYS).
+const List<String> targetKeys = <String>['energyKcal', 'proteinG', 'carbohydrateG', 'fatG', 'fibreG'];
 
 enum MealSlot { breakfast, lunch, dinner, snack }
 
@@ -141,7 +197,7 @@ class Meal extends Equatable {
 }
 
 class MealDay extends Equatable {
-  const MealDay({required this.date, required this.meals, required this.totals, required this.caloriesHidden, this.privacyNote});
+  const MealDay({required this.date, required this.meals, required this.totals, required this.caloriesHidden, this.privacyNote, this.targets = const <String, TargetRange>{}});
 
   final String date;
   final List<Meal> meals;
@@ -149,8 +205,11 @@ class MealDay extends Equatable {
   final bool caloriesHidden;
   final String? privacyNote;
 
+  /// Her dietitian's day targets by key ([targetKeys]); empty without a plan with targets (spec 010 §6c rule 2).
+  final Map<String, TargetRange> targets;
+
   @override
-  List<Object?> get props => <Object?>[date, meals, totals, caloriesHidden, privacyNote];
+  List<Object?> get props => <Object?>[date, meals, totals, caloriesHidden, privacyNote, targets];
 }
 
 abstract class MealsRepository {

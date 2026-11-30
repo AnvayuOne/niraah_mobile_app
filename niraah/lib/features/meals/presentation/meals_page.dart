@@ -12,9 +12,12 @@ import '../../../design_system/widgets/n_illustration.dart';
 import '../../../design_system/widgets/n_premium_badge.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/constants/route_constants.dart';
+import '../data/meal_notifier.dart';
 import '../domain/meals.dart';
+import 'manual_meal_page.dart';
 import 'meal_plan_pages.dart';
 import 'meal_widgets.dart';
+import 'my_day_card.dart';
 import 'today_plan_page.dart';
 
 /// Today's meal log (spec 010 §6 rule 5): each meal with its dishes and the day's totals, all from the food table.
@@ -33,6 +36,14 @@ class _MealsPageState extends State<MealsPage> {
 
   Future<void> _scan() async {
     await context.push<bool>(RouteConstants.mealScan);
+    refreshMealNotes();
+    if (mounted) setState(() => _day = _repo.today());
+  }
+
+  /// Logging by hand (spec 010 §6 rule 3, §6c rule 1), any time today.
+  Future<void> _byHand() async {
+    await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => ManualMealPage(repository: _repo)));
+    refreshMealNotes();
     if (mounted) setState(() => _day = _repo.today());
   }
 
@@ -121,26 +132,24 @@ class _MealsPageState extends State<MealsPage> {
                     ),
                   ),
                   const SizedBox(height: NSpace.md),
+                  // Two ways to log: a photo, or by hand (spec 010 §6 rules 1 and 3).
+                  Row(
+                    children: <Widget>[
+                      Expanded(child: NPrimaryButton(label: s.mealsScanAction, onPressed: _scan)),
+                      const SizedBox(width: NSpace.sm),
+                      Expanded(child: NSecondaryButton(key: const ValueKey<String>('meals-by-hand'), label: s.mealsAddByHand, onPressed: _byHand)),
+                    ],
+                  ),
+                  const SizedBox(height: NSpace.md),
+                  // My day: eaten, her dietitian's targets and what is left (spec 010 §6c rule 2).
+                  MyDayCard(day: day),
+                  const SizedBox(height: NSpace.md),
                   if (day.meals.isEmpty) ...<Widget>[
                     MealCard(
                       color: NColors.brandApricotLight,
                       child: Text(s.mealsTodayEmpty, style: NType.body.copyWith(color: NColors.inkPrimary)),
                     ),
-                    const SizedBox(height: NSpace.lg),
-                    NPrimaryButton(label: s.mealsScanAction, onPressed: _scan),
                   ] else ...<Widget>[
-                    MealCard(
-                      color: NColors.brandSageLight,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(s.mealsDayTotals, style: NType.h4.copyWith(color: NColors.inkPrimary)),
-                          const SizedBox(height: NSpace.xs),
-                          NutrientRow(n: day.totals),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: NSpace.md),
                     for (Meal m in day.meals) ...<Widget>[
                       MealCard(
                         child: Column(

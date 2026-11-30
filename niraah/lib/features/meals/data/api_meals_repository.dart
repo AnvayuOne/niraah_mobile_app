@@ -35,7 +35,16 @@ class ApiMealsRepository implements MealsRepository {
     final Map<String, dynamic> r = (await _api.get('/me/foods?q=${Uri.encodeQueryComponent(query)}')).orThrow();
     return <FoodOption>[
       for (final dynamic f in r['items'] as List<dynamic>)
-        FoodOption(id: (f as Map<String, dynamic>)['id'] as String, name: f['name'] as String, regionalNames: ((f['regionalNames'] as List<dynamic>?) ?? const <dynamic>[]).cast<String>()),
+        FoodOption(
+          id: (f as Map<String, dynamic>)['id'] as String,
+          name: f['name'] as String,
+          regionalNames: ((f['regionalNames'] as List<dynamic>?) ?? const <dynamic>[]).cast<String>(),
+          householdUnits: <String, double>{
+            for (final MapEntry<String, dynamic> u in ((f['householdUnits'] as Map<String, dynamic>?) ?? const <String, dynamic>{}).entries)
+              if (u.value is num) u.key: (u.value as num).toDouble(),
+          },
+          per100g: f['per100g'] is Map<String, dynamic> ? _nutrients(f['per100g'] as Map<String, dynamic>) : null,
+        ),
     ];
   }
 
@@ -61,6 +70,11 @@ class ApiMealsRepository implements MealsRepository {
       totals: _nutrients(r['totals'] as Map<String, dynamic>),
       caloriesHidden: r['caloriesHidden'] as bool,
       privacyNote: r['privacyNote'] as String?,
+      targets: <String, TargetRange>{
+        for (final MapEntry<String, dynamic> t in ((r['targets'] as Map<String, dynamic>?) ?? const <String, dynamic>{}).entries)
+          if (t.value is Map<String, dynamic>)
+            t.key: TargetRange(min: ((t.value as Map<String, dynamic>)['min'] as num?)?.toDouble(), max: ((t.value as Map<String, dynamic>)['max'] as num?)?.toDouble()),
+      },
     );
   }
 

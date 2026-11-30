@@ -11,6 +11,7 @@ import '../design_system/widgets/n_appearance.dart';
 import '../design_system/widgets/n_responsive.dart';
 import '../features/assessment/domain/assessment_repository.dart';
 import '../features/assessment/presentation/assessment_cubit.dart';
+import '../features/meals/data/meal_notifier.dart';
 import '../l10n/app_localizations.dart';
 import '../shared/constants/route_constants.dart';
 import 'app_router.dart';
@@ -62,6 +63,25 @@ class _NiraahAppState extends State<NiraahApp> with WidgetsBindingObserver {
     NThemeController.instance.addListener(_onTheme);
     _router.routerDelegate.addListener(_onRoute);
     _onRoute();
+    _attachMealNotes();
+  }
+
+  /// Meal-time reminders and the day summary on this phone (spec 010 §6b, §6c rule 4). A tap opens its screen.
+  Future<void> _attachMealNotes() async {
+    if (!getIt.isRegistered<MealNotifier>()) return;
+    final S s = lookupS(const Locale('en'));
+    final MealNotifier n = getIt<MealNotifier>();
+    await n.attach(
+      copy: MealNotifierCopy(mealTitle: s.notifMealTitle, mealBody: s.notifMealBody, dayTitle: s.notifDayTitle, dayBody: s.notifDayBody),
+      open: (String route) => _router.push(route),
+    );
+    await n.refresh();
+  }
+
+  /// Back in the app: today's plan or log may have changed, so the reminders are planned again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && getIt.isRegistered<MealNotifier>()) getIt<MealNotifier>().refresh();
   }
 
   /// The phone switched between light and dark (only matters when following the phone).

@@ -6,6 +6,7 @@ import '../../../design_system/tokens/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/area/area_access.dart';
 import '../../../shared/area/area_widgets.dart';
+import '../data/meal_notifier.dart';
 import '../domain/meals.dart';
 
 /// Her meal times under "Meal times" in notification settings (spec 010 §6b rule 2, §13; AC69): each meal with its
@@ -28,6 +29,7 @@ class _MealTimesCardState extends State<MealTimesCard> {
     setState(() => _busy = true);
     try {
       final MealTimes t = await _repo.setMealTime(slot, time: time, enabled: enabled);
+      refreshMealNotes();
       if (mounted) setState(() => _times = Future<MealTimes>.value(t));
     } on Object catch (e) {
       if (mounted) showNote(context, failureText(e, S.of(context).commonLoadError));
@@ -78,8 +80,64 @@ class _MealTimesCardState extends State<MealTimesCard> {
                     ),
                   ],
                 ),
+              const Divider(height: NSpace.lg),
+              const _DaySummaryRow(),
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+/// The end-of-day note's time and switch (spec 010 §6c rule 3), kept on this phone.
+class _DaySummaryRow extends StatefulWidget {
+  const _DaySummaryRow();
+
+  @override
+  State<_DaySummaryRow> createState() => _DaySummaryRowState();
+}
+
+class _DaySummaryRowState extends State<_DaySummaryRow> {
+  final MealNotifier _n = getIt.isRegistered<MealNotifier>() ? getIt<MealNotifier>() : const SilentMealNotifier();
+  late Future<({String time, bool on})> _value = _n.daySummary();
+
+  Future<void> _set({String? time, bool? on}) async {
+    await _n.setDaySummary(time: time, on: on);
+    if (mounted) setState(() => _value = _n.daySummary());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final S s = S.of(context);
+    return FutureBuilder<({String time, bool on})>(
+      future: _value,
+      builder: (BuildContext context, AsyncSnapshot<({String time, bool on})> snap) {
+        final ({String time, bool on}) v = snap.data ?? (time: LocalMealNotifier.defaultSummaryTime, on: true);
+        return Column(
+          key: const ValueKey<String>('day-summary-setting'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(child: Text(s.daySummarySetting, style: NType.bodySm.copyWith(color: NColors.inkPrimary, fontWeight: FontWeight.w600))),
+                TextButton(
+                  onPressed: () async {
+                    final TimeOfDay? t = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay(hour: int.parse(v.time.substring(0, 2)), minute: int.parse(v.time.substring(3, 5))),
+                    );
+                    if (t == null) return;
+                    String two(int x) => x.toString().padLeft(2, '0');
+                    await _set(time: '${two(t.hour)}:${two(t.minute)}');
+                  },
+                  child: Text(v.time),
+                ),
+                Switch(value: v.on, onChanged: (bool on) => _set(on: on)),
+              ],
+            ),
+            Text(s.daySummarySettingNote, style: NType.caption.copyWith(color: NColors.inkMuted)),
+          ],
         );
       },
     );

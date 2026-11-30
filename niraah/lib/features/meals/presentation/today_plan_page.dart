@@ -6,7 +6,9 @@ import '../../../design_system/widgets/n_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/area/area_access.dart';
 import '../../../shared/area/area_widgets.dart';
+import '../data/meal_notifier.dart';
 import '../domain/meals.dart';
+import 'manual_meal_page.dart';
 import 'meal_scan_page.dart';
 import 'meal_widgets.dart';
 
@@ -89,6 +91,7 @@ class _TodayPlanPageState extends State<TodayPlanPage> {
       );
       if (!mounted) return;
       setState(() => _logged.add(m.slot));
+      refreshMealNotes();
       showNote(context, s.todayPlanLogged);
     } on Object catch (e) {
       if (mounted) showNote(context, failureText(e, s.commonLoadError));
@@ -97,10 +100,20 @@ class _TodayPlanPageState extends State<TodayPlanPage> {
     }
   }
 
+  /// "I ate something else" (spec 010 §6b rule 4): manual logging set to this meal and recorded against it.
+  Future<void> _somethingElse(PlanMealToday m) async {
+    final bool? saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => ManualMealPage(repository: _repo, planMeal: PlanMealRef(slot: m.slot), initialSlot: m.logSlot)),
+    );
+    if (saved == true) refreshMealNotes();
+    if (saved == true && mounted) setState(() => _logged.add(m.slot));
+  }
+
   Future<void> _scan(PlanMealToday m) async {
     final bool? saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => MealScanPage(repository: _repo, planMeal: PlanMealRef(slot: m.slot), initialSlot: m.logSlot)),
     );
+    if (saved == true) refreshMealNotes();
     if (saved == true && mounted) setState(() => _logged.add(m.slot));
   }
 
@@ -151,6 +164,12 @@ class _TodayPlanPageState extends State<TodayPlanPage> {
                           NPrimaryButton(label: s.todayPlanAteThis, loading: _busy == m.slot, onPressed: _busy == null ? () => _ateThis(m) : null)
                         else
                           Text(s.todayPlanRecipeNote, style: NType.bodySm.copyWith(color: NColors.inkSecondary)),
+                        const SizedBox(height: NSpace.xs),
+                        NSecondaryButton(
+                          key: ValueKey<String>('something-else-${m.slot}'),
+                          label: s.todayPlanSomethingElse,
+                          onPressed: _busy == null ? () => _somethingElse(m) : null,
+                        ),
                         const SizedBox(height: NSpace.xs),
                         NSecondaryButton(label: s.todayPlanScan, onPressed: _busy == null ? () => _scan(m) : null),
                       ],

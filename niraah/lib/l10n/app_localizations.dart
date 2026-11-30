@@ -11438,6 +11438,210 @@ abstract class S {
   /// In en, this message translates to:
   /// **'Dark mode is easier on the eyes at night.'**
   String get appearanceHint;
+
+  /// No description provided for @mealsAddByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Add by hand'**
+  String get mealsAddByHand;
+
+  /// No description provided for @manualTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a meal by hand'**
+  String get manualTitle;
+
+  /// No description provided for @manualSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search a dish, e.g. poha, dal, roti'**
+  String get manualSearchHint;
+
+  /// No description provided for @manualSearchShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Type at least 2 letters to search.'**
+  String get manualSearchShort;
+
+  /// No description provided for @manualYourMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Your meal'**
+  String get manualYourMeal;
+
+  /// No description provided for @manualEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Search above and tap a dish to add it.'**
+  String get manualEmpty;
+
+  /// No description provided for @manualWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When did you eat it?'**
+  String get manualWhen;
+
+  /// No description provided for @manualToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {time}'**
+  String manualToday(String time);
+
+  /// No description provided for @manualEstimateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About this much'**
+  String get manualEstimateTitle;
+
+  /// No description provided for @manualEstimateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'An estimate from the food table. The exact figures are worked out when you save.'**
+  String get manualEstimateNote;
+
+  /// No description provided for @manualSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this meal'**
+  String get manualSave;
+
+  /// No description provided for @manualSaveInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a dish to save'**
+  String get manualSaveInactive;
+
+  /// No description provided for @manualLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get manualLess;
+
+  /// No description provided for @manualMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get manualMore;
+
+  /// No description provided for @manualFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time that has already passed.'**
+  String get manualFuture;
+
+  /// No description provided for @todayPlanSomethingElse.
+  ///
+  /// In en, this message translates to:
+  /// **'I ate something else'**
+  String get todayPlanSomethingElse;
+
+  /// No description provided for @myDayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My day'**
+  String get myDayTitle;
+
+  /// No description provided for @myDayEnergy.
+  ///
+  /// In en, this message translates to:
+  /// **'Energy'**
+  String get myDayEnergy;
+
+  /// No description provided for @myDayProtein.
+  ///
+  /// In en, this message translates to:
+  /// **'Protein'**
+  String get myDayProtein;
+
+  /// No description provided for @myDayCarbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbs'**
+  String get myDayCarbs;
+
+  /// No description provided for @myDayFat.
+  ///
+  /// In en, this message translates to:
+  /// **'Fat'**
+  String get myDayFat;
+
+  /// No description provided for @myDayFibre.
+  ///
+  /// In en, this message translates to:
+  /// **'Fibre'**
+  String get myDayFibre;
+
+  /// No description provided for @myDayOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{eaten} of {target}'**
+  String myDayOf(String eaten, String target);
+
+  /// No description provided for @myDayLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left'**
+  String myDayLeft(String amount);
+
+  /// No description provided for @myDayReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached'**
+  String get myDayReached;
+
+  /// No description provided for @myDayNoTargets.
+  ///
+  /// In en, this message translates to:
+  /// **'When your dietitian sets day targets, you will see how much is left here.'**
+  String get myDayNoTargets;
+
+  /// No description provided for @myDayAddMore.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add a meal any time today.'**
+  String get myDayAddMore;
+
+  /// No description provided for @notifMealTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{meal} time'**
+  String notifMealTitle(String meal);
+
+  /// No description provided for @notifMealBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s plan: {dishes}'**
+  String notifMealBody(String dishes);
+
+  /// No description provided for @notifDayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Niraah'**
+  String get notifDayTitle;
+
+  /// No description provided for @notifDayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your day\'s summary is ready'**
+  String get notifDayBody;
+
+  /// No description provided for @notifDiscreet.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a new notification'**
+  String get notifDiscreet;
+
+  /// No description provided for @daySummarySetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Day summary'**
+  String get daySummarySetting;
+
+  /// No description provided for @daySummarySettingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A note at this time on days you logged a meal. It never shows what you ate.'**
+  String get daySummarySettingNote;
 }
 
 class _SDelegate extends LocalizationsDelegate<S> {

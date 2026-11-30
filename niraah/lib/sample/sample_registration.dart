@@ -23,6 +23,7 @@ import '../features/home/domain/home.dart';
 import '../features/instructor/instructor_repository.dart';
 import '../features/labs/domain/labs.dart';
 import '../features/me/domain/me.dart';
+import '../features/meals/data/meal_notifier.dart';
 import '../features/meals/data/unavailable_meals_repository.dart';
 import '../features/meals/domain/meals.dart';
 import '../features/messaging/messaging.dart';
@@ -64,6 +65,7 @@ void registerSampleRepositories(GetIt getIt) {
     ..registerLazySingleton<ProviderAuthRepository>(SampleProviderAuthRepository.new)
     ..registerLazySingleton<DoctorRepository>(SampleDoctorRepository.new)
     ..registerLazySingleton<MealsRepository>(() => const UnavailableMealsRepository())
+    ..registerLazySingleton<MealNotifier>(() => const SilentMealNotifier())
     ..registerLazySingleton<DietPlanRepository>(() => const UnavailableDietPlanRepository())
     ..registerLazySingleton<PracticeRepository>(UnavailablePracticeRepository.new)
     ..registerLazySingleton<RoomRepository>(SampleRoomRepository.new)
