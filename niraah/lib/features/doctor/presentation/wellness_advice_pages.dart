@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/di/service_locator.dart';
 import '../../../design_system/tokens/tokens.dart';
@@ -76,6 +77,18 @@ Future<void> startAdvice(BuildContext context, String appointmentId, {DoctorWork
   final DoctorWorkRepository repo = repository ?? getIt<DoctorWorkRepository>();
   try {
     final String id = await repo.createPrescription(appointmentId);
+    if (context.mounted) await openAdvice(context, id, repository: repo);
+  } on Object catch (e) {
+    if (context.mounted) showNote(context, failureText(e, S.of(context).commonLoadError));
+  }
+}
+
+/// Starts wellness advice from her patient profile (spec 011 §7 "Who and when" 2) and opens it. The server ties it to
+/// her latest consult with the member in progress or inside the window, or refuses with words she can act on.
+Future<void> startAdviceFor(BuildContext context, String memberId, {DoctorWorkRepository? repository}) async {
+  final DoctorWorkRepository repo = repository ?? getIt<DoctorWorkRepository>();
+  try {
+    final String id = await repo.createPrescriptionFor(memberId);
     if (context.mounted) await openAdvice(context, id, repository: repo);
   } on Object catch (e) {
     if (context.mounted) showNote(context, failureText(e, S.of(context).commonLoadError));
@@ -187,6 +200,13 @@ class _AdviceEditorPageState extends State<AdviceEditorPage> {
     }
   }
 
+  /// A confirmation holds for the text as saved, so what she has typed is saved first; otherwise reloading the
+  /// confirmed draft would drop her unsaved lines and text (AC43).
+  Future<void> _confirm(String field) => _run(() async {
+    await _repo.updatePrescription(widget.adviceId, _patch);
+    return _repo.confirmWording(widget.adviceId, field);
+  });
+
   Future<void> _save() => _run(() => _repo.updatePrescription(widget.adviceId, _patch), done: S.of(context).drSaved);
 
   Future<void> _addLine() async {
@@ -199,7 +219,7 @@ class _AdviceEditorPageState extends State<AdviceEditorPage> {
         title: Text(s.drChooseSupplement),
         children: <Widget>[
           if (catalogue.isEmpty) Padding(padding: const EdgeInsets.all(NSpace.lg), child: Text(s.drNoSupplements)),
-          for (Json c in catalogue) SimpleDialogOption(onPressed: () => Navigator.of(d).pop(c), child: Text(<String>[?c.str('name'), ?c.str('form'), ?c.str('strength')].join(' · '))),
+          for (Json c in catalogue) SimpleDialogOption(onPressed: () => Navigator.of(d).pop(c), child: _SupplementOption(c)),
         ],
       ),
     );
@@ -208,69 +228,20 @@ class _AdviceEditorPageState extends State<AdviceEditorPage> {
     if (await _editLine(line)) setState(() => _lines.add(line));
   }
 
+  // The dialog owns its text controllers, so they live until its closing animation ends (disposing them right after
+  // the pop crashed the editor while the dialog faded out).
   Future<bool> _editLine(_Line line) async {
-    final S s = S.of(context);
-    final TextEditingController dose = TextEditingController(text: line.dosePattern);
-    final TextEditingController duration = TextEditingController(text: line.duration);
-    final TextEditingController instructions = TextEditingController(text: line.instructions);
-    String? timing = line.timing;
-    final bool? ok = await showDialog<bool>(
+    final _LineEdit? r = await showDialog<_LineEdit>(
       context: context,
-      builder: (BuildContext d) => StatefulBuilder(
-        builder: (BuildContext d, StateSetter set) => AlertDialog(
-          title: Text(line.label),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                TextField(
-                  controller: dose,
-                  maxLength: 20,
-                  decoration: InputDecoration(labelText: s.drDosePattern, hintText: '1-0-1'),
-                ),
-                DropdownButton<String?>(
-                  value: timing,
-                  isExpanded: true,
-                  hint: Text(s.drTiming),
-                  items: <DropdownMenuItem<String?>>[
-                    DropdownMenuItem<String?>(value: 'before_food', child: Text(s.drBeforeFood)),
-                    DropdownMenuItem<String?>(value: 'after_food', child: Text(s.drAfterFood)),
-                    DropdownMenuItem<String?>(value: 'with_food', child: Text(s.drWithFood)),
-                    DropdownMenuItem<String?>(value: 'any_time', child: Text(s.drAnyTime)),
-                  ],
-                  onChanged: (String? v) => set(() => timing = v),
-                ),
-                TextField(
-                  controller: duration,
-                  maxLength: 60,
-                  decoration: InputDecoration(labelText: s.drDuration),
-                ),
-                TextField(
-                  controller: instructions,
-                  maxLength: 300,
-                  decoration: InputDecoration(labelText: s.drInstructions),
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(s.commonCancel)),
-            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text(s.drSave)),
-          ],
-        ),
-      ),
+      builder: (_) => _LineDialog(line: line),
     );
-    if (ok == true) {
-      line
-        ..dosePattern = dose.text.trim()
-        ..timing = timing
-        ..duration = duration.text.trim()
-        ..instructions = instructions.text.trim();
-    }
-    dose.dispose();
-    duration.dispose();
-    instructions.dispose();
-    return ok ?? false;
+    if (r == null) return false;
+    line
+      ..dosePattern = r.dosePattern
+      ..timing = r.timing
+      ..duration = r.duration
+      ..instructions = r.instructions;
+    return true;
   }
 
   Future<void> _sign() async {
@@ -295,6 +266,42 @@ class _AdviceEditorPageState extends State<AdviceEditorPage> {
       if (mounted) showNote(context, failureText(e, s.commonLoadError));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The signed document, opened outside the app (AC24).
+  Future<void> _openDocument() async {
+    final S s = S.of(context);
+    setState(() => _busy = true);
+    try {
+      final String url = await _repo.prescriptionDocumentUrl(widget.adviceId);
+      final bool ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!ok && mounted) showNote(context, s.commonLoadError);
+    } on Object catch (e) {
+      if (mounted) showNote(context, failureText(e, s.commonLoadError));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// A correction: a new draft naming this one, which stays readable and is marked replaced once it is signed (AC23).
+  Future<void> _correct() async {
+    final S s = S.of(context);
+    setState(() => _busy = true);
+    try {
+      final String id = await _repo.correctPrescription(widget.adviceId);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => AdviceEditorPage(adviceId: id, repository: _repo, providerWork: widget.providerWork),
+        ),
+      );
+    } on Object catch (e) {
+      if (mounted) {
+        showNote(context, failureText(e, s.commonLoadError));
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -355,6 +362,12 @@ class _AdviceEditorPageState extends State<AdviceEditorPage> {
                     ],
                   ),
                 ),
+                const SizedBox(height: NSpace.md),
+                NSecondaryButton(label: s.waOpenDocument, onPressed: _busy ? null : _openDocument),
+                if (d.str('status') == 'signed') ...<Widget>[
+                  const SizedBox(height: NSpace.sm),
+                  Center(child: TextButton(onPressed: _busy ? null : _correct, child: Text(s.drWriteCorrection))),
+                ],
               ],
             );
           }
@@ -491,7 +504,7 @@ class _AdviceEditorPageState extends State<AdviceEditorPage> {
                                 ),
                                 Align(
                                   alignment: Alignment.centerRight,
-                                  child: TextButton(onPressed: _busy ? null : () => _run(() => _repo.confirmWording(widget.adviceId, w.str('field')!)), child: Text(s.drConfirmOwnDoctor)),
+                                  child: TextButton(onPressed: _busy ? null : () => _confirm(w.str('field')!), child: Text(s.drConfirmOwnDoctor)),
                                 ),
                               ],
                             ),
@@ -521,6 +534,84 @@ class _AdviceEditorPageState extends State<AdviceEditorPage> {
   }
 }
 
+typedef _LineEdit = ({String dosePattern, String? timing, String duration, String instructions});
+
+/// One supplement line's dose pattern, timing, duration and instructions.
+class _LineDialog extends StatefulWidget {
+  const _LineDialog({required this.line});
+
+  final _Line line;
+
+  @override
+  State<_LineDialog> createState() => _LineDialogState();
+}
+
+class _LineDialogState extends State<_LineDialog> {
+  late final TextEditingController _dose = TextEditingController(text: widget.line.dosePattern);
+  late final TextEditingController _duration = TextEditingController(text: widget.line.duration);
+  late final TextEditingController _instructions = TextEditingController(text: widget.line.instructions);
+  late String? _timing = widget.line.timing;
+
+  @override
+  void dispose() {
+    _dose.dispose();
+    _duration.dispose();
+    _instructions.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final S s = S.of(context);
+    return AlertDialog(
+      title: Text(widget.line.label),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: _dose,
+              maxLength: 20,
+              decoration: InputDecoration(labelText: s.drDosePattern, hintText: '1-0-1'),
+            ),
+            DropdownButton<String?>(
+              value: _timing,
+              isExpanded: true,
+              hint: Text(s.drTiming),
+              items: <DropdownMenuItem<String?>>[
+                DropdownMenuItem<String?>(value: 'before_food', child: Text(s.drBeforeFood)),
+                DropdownMenuItem<String?>(value: 'after_food', child: Text(s.drAfterFood)),
+                DropdownMenuItem<String?>(value: 'with_food', child: Text(s.drWithFood)),
+                DropdownMenuItem<String?>(value: 'any_time', child: Text(s.drAnyTime)),
+              ],
+              onChanged: (String? v) => setState(() => _timing = v),
+            ),
+            TextField(
+              controller: _duration,
+              maxLength: 60,
+              decoration: InputDecoration(labelText: s.drDuration),
+            ),
+            TextField(
+              controller: _instructions,
+              maxLength: 300,
+              decoration: InputDecoration(labelText: s.drInstructions),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.commonCancel)),
+        FilledButton(
+          onPressed: () => Navigator.of(
+            context,
+          ).pop<_LineEdit>((dosePattern: _dose.text.trim(), timing: _timing, duration: _duration.text.trim(), instructions: _instructions.text.trim())),
+          child: Text(s.drSave),
+        ),
+      ],
+    );
+  }
+}
+
 class _ReadOnly extends StatelessWidget {
   const _ReadOnly({required this.label, required this.value});
 
@@ -540,4 +631,47 @@ class _ReadOnly extends StatelessWidget {
             ],
           ),
         );
+}
+
+/// One catalogue entry in the chooser (spec 011 §7 3a): photo when there is one, name · type · strength, the
+/// description, and pack size · rate.
+class _SupplementOption extends StatelessWidget {
+  const _SupplementOption(this.c);
+  final Json c;
+
+  @override
+  Widget build(BuildContext context) {
+    final String title = <String>[?c.str('name'), ?c.str('form'), ?c.str('strength')].join(' · ');
+    final String? photo = c.str('photoUrl');
+    final String? description = c.str('description');
+    final num? paise = c['pricePaise'] as num?;
+    final String rate = paise == null ? '' : '₹${(paise / 100).toStringAsFixed(paise % 100 == 0 ? 0 : 2)}';
+    final String pack = <String>[?c.str('packSize'), if (rate.isNotEmpty) rate].join(' · ');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ClipRRect(
+          borderRadius: BorderRadius.circular(NRadius.md),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: photo == null
+                ? ColoredBox(color: NColors.brandBlushLight, child: Icon(Icons.medication_outlined, color: NColors.brandRosewood))
+                : Image.network(photo, fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: NColors.brandBlushLight, child: Icon(Icons.medication_outlined, color: NColors.brandRosewood))),
+          ),
+        ),
+        const SizedBox(width: NSpace.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: NType.label.copyWith(color: NColors.inkPrimary, fontWeight: FontWeight.w700)),
+              if (description != null && description.isNotEmpty) Text(description, maxLines: 2, overflow: TextOverflow.ellipsis, style: NType.bodySm.copyWith(color: NColors.inkSecondary)),
+              if (pack.isNotEmpty) Text(pack, style: NType.caption.copyWith(color: NColors.inkMuted)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

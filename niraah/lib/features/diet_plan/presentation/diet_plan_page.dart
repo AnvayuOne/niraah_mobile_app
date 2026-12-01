@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,8 +17,9 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/constants/route_constants.dart';
 import '../domain/diet_plan.dart';
 
-/// The AI diet plan (spec 010 §6a): food profile first, then a week of Indian meals with reasons and
-/// swaps, the cautions always on screen, and a new week once a day. AC61, AC64, AC65.
+/// The AI diet plan (spec 010 §6a): food profile first, then 30 days of Indian meals with reasons and
+/// swaps, the cautions always on screen, and a new plan once a day. AC61, AC64, AC65. The first week
+/// arrives at once; while the server makes the rest the page refreshes quietly (§6a.2).
 class DietPlanPage extends StatefulWidget {
   const DietPlanPage({super.key, this.repository});
 
@@ -32,6 +35,53 @@ class _DietPlanPageState extends State<DietPlanPage> {
   bool _editing = false;
   int _day = 0;
   bool _busy = false;
+
+  /// The plan whose first view was placed on today (a refresh must not move her off the day she picked).
+  String? _placedFor;
+  Timer? _poll;
+  final ScrollController _strip = ScrollController();
+  static const double _chipWidth = 56;
+  static const double _chipGap = NSpace.xs;
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _strip.dispose();
+    super.dispose();
+  }
+
+  /// While the server is still making days, ask again every 12 s; stop once all are made or on leaving.
+  void _watch(DietReady p) {
+    if (!p.stillMaking) {
+      _poll?.cancel();
+      _poll = null;
+      return;
+    }
+    _poll ??= Timer.periodic(const Duration(seconds: 12), (_) async {
+      if (_busy || _cooking || _editing) return;
+      try {
+        final DietPlanState next = await _repo.open();
+        if (!mounted) return;
+        setState(() {
+          _state = Future<DietPlanState>.value(next);
+        });
+        if (next is! DietReady || !next.stillMaking) {
+          _poll?.cancel();
+          _poll = null;
+        }
+      } on Object {
+        // A missed refresh is fine; the next tick tries again.
+      }
+    });
+  }
+
+  void _goTo(int i) {
+    setState(() => _day = i);
+    if (_strip.hasClients) {
+      final double x = (i * (_chipWidth + _chipGap) - _strip.position.viewportDimension / 2 + _chipWidth / 2).clamp(0, _strip.position.maxScrollExtent);
+      _strip.animateTo(x, duration: NMotion.fast, curve: Curves.easeOut);
+    }
+  }
 
   /// A new week is being made: the whole page shows the cooking animation (it can take up to a minute).
   bool _cooking = false;
@@ -59,7 +109,11 @@ class _DietPlanPageState extends State<DietPlanPage> {
     setState(() => _busy = true);
     try {
       final DietPlanState next = await f();
-      if (mounted) setState(() => _state = Future<DietPlanState>.value(next));
+      if (mounted) {
+        setState(() {
+          _state = Future<DietPlanState>.value(next);
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
@@ -79,7 +133,14 @@ class _DietPlanPageState extends State<DietPlanPage> {
     return Scaffold(
       backgroundColor: NColors.surfacePage,
       appBar: AppBar(
-        title: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[Text(s.dietTitle), const SizedBox(width: NSpace.sm), const NPremiumBadge()]),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(s.dietTitle),
+            const SizedBox(width: NSpace.sm),
+            const NPremiumBadge(),
+          ],
+        ),
         backgroundColor: NColors.surfacePage,
         actions: <Widget>[if (!_editing && !_cooking) IconButton(tooltip: s.dietEditPreferences, onPressed: () => setState(() => _editing = true), icon: const Icon(Icons.tune_rounded))],
       ),
@@ -124,8 +185,20 @@ class _DietPlanPageState extends State<DietPlanPage> {
   Widget _plan(BuildContext context, DietReady p) {
     final S s = S.of(context);
     final String locale = Localizations.localeOf(context).toString();
+    final String key = '${p.days.first.date.toIso8601String()}-${p.lengthDays}';
+    if (_placedFor != key) {
+      // A new plan opens on today.
+      _placedFor = key;
+      _day = p.indexOf(DateTime.now());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _goTo(_day);
+      });
+    }
+    _watch(p);
     final int day = _day.clamp(0, p.days.length - 1);
     final DietDay d = p.days[day];
+    final int todayIndex = p.indexOf(DateTime.now());
+    final int weeks = (p.lengthDays / 7).ceil();
     return ListView(
       padding: const EdgeInsets.fromLTRB(NSpace.lg, NSpace.sm, NSpace.lg, NSpace.xl2),
       children: nStagger(<Widget>[
@@ -165,31 +238,95 @@ class _DietPlanPageState extends State<DietPlanPage> {
           ),
         ),
         const SizedBox(height: NSpace.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(
+              child: Text(s.dietMonthTitle(p.lengthDays), style: NType.h4.copyWith(color: NColors.inkPrimary)),
+            ),
+            Text(
+              s.dietDayOf(d.day, p.lengthDays),
+              key: const Key('diet-day-of'),
+              style: NType.label.copyWith(color: NColors.inkMuted),
+            ),
+          ],
+        ),
+        if (p.stillMaking) ...<Widget>[
+          const SizedBox(height: NSpace.sm),
+          Container(
+            key: const Key('diet-making-rest'),
+            padding: const EdgeInsets.all(NSpace.md),
+            decoration: BoxDecoration(
+              color: NColors.surfaceCard,
+              borderRadius: BorderRadius.circular(NRadius.lg),
+              border: Border.all(color: NColors.lineDefault),
+            ),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: NColors.brandPlum, value: p.days.length / p.lengthDays),
+                ),
+                const SizedBox(width: NSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        s.dietMakingRest(p.days.length, p.lengthDays),
+                        style: NType.label.copyWith(color: NColors.inkPrimary, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: NSpace.xxs),
+                      Text(s.dietMakingRestBody, style: NType.bodySm.copyWith(color: NColors.inkSecondary)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (weeks > 1) ...<Widget>[
+          const SizedBox(height: NSpace.sm),
+          Wrap(
+            spacing: NSpace.xs,
+            runSpacing: NSpace.xs,
+            children: <Widget>[
+              for (int w = 0; w < weeks; w++)
+                if (w * 7 < p.days.length)
+                  ChoiceChip(key: Key('diet-week-${w + 1}'), label: Text(s.dietWeekN(w + 1)), selected: day ~/ 7 == w, onSelected: (_) => _goTo(w == todayIndex ~/ 7 ? todayIndex : w * 7)),
+            ],
+          ),
+        ],
+        const SizedBox(height: NSpace.sm),
         SizedBox(
           height: 64,
           child: ListView.separated(
+            controller: _strip,
             scrollDirection: Axis.horizontal,
             itemCount: p.days.length,
-            separatorBuilder: (_, _) => const SizedBox(width: NSpace.xs),
+            separatorBuilder: (_, _) => const SizedBox(width: _chipGap),
             itemBuilder: (BuildContext context, int i) {
               final bool on = i == day;
               final DateTime date = p.days[i].date;
+              final bool isToday = i == todayIndex;
               return NPressable(
                 child: InkWell(
+                  key: Key('diet-day-${p.days[i].day}'),
                   borderRadius: BorderRadius.circular(NRadius.lg),
                   onTap: () => setState(() => _day = i),
                   child: AnimatedContainer(
                     duration: NMotion.fast,
-                    width: 56,
+                    width: _chipWidth,
                     decoration: BoxDecoration(
                       color: on ? NColors.brandPlum : NColors.surfaceCard,
                       borderRadius: BorderRadius.circular(NRadius.lg),
-                      border: Border.all(color: on ? NColors.brandPlum : NColors.lineDefault),
+                      border: Border.all(color: on ? NColors.brandPlum : (isToday ? NColors.brandRosewood : NColors.lineDefault), width: isToday && !on ? 1.5 : 1),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        Text(DateFormat.E(locale).format(date), style: NType.label.copyWith(color: on ? NColors.inkOnBrand : NColors.inkMuted)),
+                        Text(isToday ? s.dietToday : DateFormat.E(locale).format(date), style: NType.label.copyWith(color: on ? NColors.inkOnBrand : NColors.inkMuted)),
                         Text('${date.day}', style: NType.h4.copyWith(color: on ? NColors.inkOnBrand : NColors.inkPrimary)),
                       ],
                     ),
@@ -202,10 +339,7 @@ class _DietPlanPageState extends State<DietPlanPage> {
         const SizedBox(height: NSpace.sm),
         Text(p.shortCaution, style: NType.caption.copyWith(color: NColors.inkMuted, letterSpacing: 0.4)),
         const SizedBox(height: NSpace.sm),
-        for (DietMeal m in d.meals) ...<Widget>[
-          _MealCard(meal: m, busy: _busy, onSwap: (DietItem item, String? foodId) => _run(() => _repo.swap(item.id, foodId))),
-          const SizedBox(height: NSpace.sm),
-        ],
+        for (DietMeal m in d.meals) ...<Widget>[_MealCard(meal: m, busy: _busy, onSwap: (DietItem item, String? foodId) => _run(() => _repo.swap(item.id, foodId))), const SizedBox(height: NSpace.sm)],
         _Totals(n: d.totals, caloriesHidden: p.caloriesHidden),
         const SizedBox(height: NSpace.lg),
         NSecondaryButton(label: p.canMakeNewWeek ? s.dietNewWeek : s.dietNewWeekTomorrow, onPressed: p.canMakeNewWeek && !_busy ? _newWeek : null),
@@ -507,7 +641,9 @@ class _ProfileFormState extends State<_ProfileForm> {
         Wrap(
           spacing: NSpace.xs,
           runSpacing: NSpace.xs,
-          children: <Widget>[for (String c in FoodProfile.foodChoices) chip(dietChoiceName(s, c), _choices.contains(c), () => setState(() => _choices.contains(c) ? _choices.remove(c) : _choices.add(c)))],
+          children: <Widget>[
+            for (String c in FoodProfile.foodChoices) chip(dietChoiceName(s, c), _choices.contains(c), () => setState(() => _choices.contains(c) ? _choices.remove(c) : _choices.add(c))),
+          ],
         ),
         title(s.dietAllergies),
         Wrap(
@@ -537,7 +673,14 @@ class _ProfileFormState extends State<_ProfileForm> {
         Wrap(
           spacing: NSpace.xs,
           runSpacing: NSpace.xs,
-          children: <Widget>[for (String c in FoodProfile.cuisines) chip(dietCuisineName(s, c), c == 'pan_indian' ? _cuisines.isEmpty : _cuisines.contains(c), () => setState(() => c == 'pan_indian' ? _cuisines.clear() : (_cuisines.contains(c) ? _cuisines.remove(c) : _cuisines.add(c))))],
+          children: <Widget>[
+            for (String c in FoodProfile.cuisines)
+              chip(
+                dietCuisineName(s, c),
+                c == 'pan_indian' ? _cuisines.isEmpty : _cuisines.contains(c),
+                () => setState(() => c == 'pan_indian' ? _cuisines.clear() : (_cuisines.contains(c) ? _cuisines.remove(c) : _cuisines.add(c))),
+              ),
+          ],
         ),
         title(s.dietFastingDays),
         Wrap(
@@ -660,12 +803,20 @@ class DietCookingView extends StatelessWidget {
           children: <Widget>[
             const NMealLoader(size: 200),
             const SizedBox(height: NSpace.md),
-            Text(preparing ? s.dietPreparing : s.dietCooking, textAlign: TextAlign.center, style: NType.h3.copyWith(color: NColors.inkPrimary)),
+            Text(
+              preparing ? s.dietPreparing : s.dietCooking,
+              textAlign: TextAlign.center,
+              style: NType.h3.copyWith(color: NColors.inkPrimary),
+            ),
             if (!preparing) ...<Widget>[
               const SizedBox(height: NSpace.sm),
               NRotatingStatus(lines: <String>[s.dietCook1, s.dietCook2, s.dietCook3, s.dietCook4, s.dietCook5]),
               const SizedBox(height: NSpace.lg),
-              Text(s.dietMakingHint, textAlign: TextAlign.center, style: NType.caption.copyWith(color: NColors.inkMuted)),
+              Text(
+                s.dietMakingHint,
+                textAlign: TextAlign.center,
+                style: NType.caption.copyWith(color: NColors.inkMuted),
+              ),
             ],
           ],
         ),

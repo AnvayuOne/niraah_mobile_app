@@ -2968,6 +2968,18 @@ class SEn extends S {
   String get drWriteAdvice => 'Write wellness advice';
 
   @override
+  String get drWriteCorrection => 'Write a correction';
+
+  @override
+  String get drOpenAdvice => 'Open';
+
+  @override
+  String get drAdviceReplaced => 'Replaced';
+
+  @override
+  String get drNoSignedAdvice => 'No signed wellness advice yet.';
+
+  @override
   String get drAssessment => 'Assessment';
 
   @override
@@ -6170,10 +6182,37 @@ class SEn extends S {
 
   @override
   String get dietSwapBody =>
-      'Your choice replaces this dish for the rest of the week.';
+      'Your choice replaces this dish for the rest of your plan.';
 
   @override
   String get dietDayTotals => 'This day';
+
+  @override
+  String dietMonthTitle(int total) {
+    return 'Your $total-day plan';
+  }
+
+  @override
+  String dietDayOf(int day, int total) {
+    return 'Day $day of $total';
+  }
+
+  @override
+  String dietWeekN(int n) {
+    return 'Week $n';
+  }
+
+  @override
+  String dietMakingRest(int ready, int total) {
+    return 'Making the rest of your month · $ready of $total days ready';
+  }
+
+  @override
+  String get dietMakingRestBody =>
+      'Your first week is ready to follow. The other days appear here in a minute or two.';
+
+  @override
+  String get dietToday => 'Today';
 
   @override
   String get dietKcal => 'kcal';
@@ -6188,10 +6227,10 @@ class SEn extends S {
   String get dietCarbs => 'carbs';
 
   @override
-  String get dietNewWeek => 'Make a new week';
+  String get dietNewWeek => 'Make a new plan';
 
   @override
-  String get dietNewWeekTomorrow => 'New week available tomorrow';
+  String get dietNewWeekTomorrow => 'New plan available tomorrow';
 
   @override
   String get dietSlotBreakfast => 'Breakfast';

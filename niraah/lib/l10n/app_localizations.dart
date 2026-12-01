@@ -5175,6 +5175,30 @@ abstract class S {
   /// **'Write wellness advice'**
   String get drWriteAdvice;
 
+  /// No description provided for @drWriteCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a correction'**
+  String get drWriteCorrection;
+
+  /// No description provided for @drOpenAdvice.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get drOpenAdvice;
+
+  /// No description provided for @drAdviceReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced'**
+  String get drAdviceReplaced;
+
+  /// No description provided for @drNoSignedAdvice.
+  ///
+  /// In en, this message translates to:
+  /// **'No signed wellness advice yet.'**
+  String get drNoSignedAdvice;
+
   /// No description provided for @drAssessment.
   ///
   /// In en, this message translates to:
@@ -10650,7 +10674,7 @@ abstract class S {
   /// No description provided for @dietSwapBody.
   ///
   /// In en, this message translates to:
-  /// **'Your choice replaces this dish for the rest of the week.'**
+  /// **'Your choice replaces this dish for the rest of your plan.'**
   String get dietSwapBody;
 
   /// No description provided for @dietDayTotals.
@@ -10658,6 +10682,42 @@ abstract class S {
   /// In en, this message translates to:
   /// **'This day'**
   String get dietDayTotals;
+
+  /// No description provided for @dietMonthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your {total}-day plan'**
+  String dietMonthTitle(int total);
+
+  /// No description provided for @dietDayOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day} of {total}'**
+  String dietDayOf(int day, int total);
+
+  /// No description provided for @dietWeekN.
+  ///
+  /// In en, this message translates to:
+  /// **'Week {n}'**
+  String dietWeekN(int n);
+
+  /// No description provided for @dietMakingRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Making the rest of your month · {ready} of {total} days ready'**
+  String dietMakingRest(int ready, int total);
+
+  /// No description provided for @dietMakingRestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first week is ready to follow. The other days appear here in a minute or two.'**
+  String get dietMakingRestBody;
+
+  /// No description provided for @dietToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get dietToday;
 
   /// No description provided for @dietKcal.
   ///
@@ -10686,13 +10746,13 @@ abstract class S {
   /// No description provided for @dietNewWeek.
   ///
   /// In en, this message translates to:
-  /// **'Make a new week'**
+  /// **'Make a new plan'**
   String get dietNewWeek;
 
   /// No description provided for @dietNewWeekTomorrow.
   ///
   /// In en, this message translates to:
-  /// **'New week available tomorrow'**
+  /// **'New plan available tomorrow'**
   String get dietNewWeekTomorrow;
 
   /// No description provided for @dietSlotBreakfast.

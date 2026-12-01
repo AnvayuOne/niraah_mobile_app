@@ -70,6 +70,16 @@ abstract class DoctorWorkRepository {
   // Wellness advice (§7). `prescriptions` stays the API's name; the screens say "Wellness advice".
   Future<List<Json>> prescriptionDrafts();
   Future<String> createPrescription(String appointmentId);
+
+  /// Starts advice from her patient profile: the server links it to her latest consult with the member in progress
+  /// or inside the window (spec 011 §7 "Who and when" 2), or refuses.
+  Future<String> createPrescriptionFor(String memberId);
+
+  /// A correction of signed advice: a new draft naming the one it replaces (AC23). Returns the new draft's id.
+  Future<String> correctPrescription(String id);
+
+  /// A short-lived link to the signed document (AC24).
+  Future<String> prescriptionDocumentUrl(String id);
   Future<Json> prescription(String id);
   Future<Json> updatePrescription(String id, Json patch);
   Future<Json> confirmWording(String id, String field);

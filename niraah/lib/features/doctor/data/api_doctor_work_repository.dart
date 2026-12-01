@@ -101,6 +101,15 @@ class ApiDoctorWorkRepository implements DoctorWorkRepository {
   Future<String> createPrescription(String appointmentId) async => (await _post('/doctor/prescriptions', <String, dynamic>{'appointmentId': appointmentId}))['id'] as String;
 
   @override
+  Future<String> createPrescriptionFor(String memberId) async => (await _post('/doctor/prescriptions', <String, dynamic>{'memberId': memberId}))['id'] as String;
+
+  @override
+  Future<String> correctPrescription(String id) async => (await _post('/doctor/prescriptions/${_e(id)}/correction', <String, dynamic>{}))['id'] as String;
+
+  @override
+  Future<String> prescriptionDocumentUrl(String id) async => (await _get('/doctor/prescriptions/${_e(id)}/document'))['url'] as String;
+
+  @override
   Future<Json> prescription(String id) => _get('/doctor/prescriptions/${_e(id)}');
 
   @override

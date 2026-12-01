@@ -17,6 +17,7 @@ import '../domain/doctor_work.dart';
 import 'doctor_shell.dart';
 import 'json_view.dart';
 import 'review_queue_page.dart';
+import 'wellness_advice_pages.dart';
 
 String relationshipName(S s, String? k) => switch (k) {
   'dedicated' => s.drRelDedicated,
@@ -725,12 +726,25 @@ class _SectionState extends State<_Section> with AutomaticKeepAliveClientMixin<_
         final List<Widget> visuals = <Widget>[
           if (widget.section == 'assessment') ?_assessment(s, d, used),
           if (widget.section == 'cycle_symptoms') ...<Widget>[?_cycles(s, d, used), ?_symptoms(s, d, used)],
+          if (widget.section == 'prescriptions') _advice(s, d, used),
         ];
         final bool rest = d.keys.any((String k) => !used.contains(k));
         return _TabList(
           children: <Widget>[
             if (widget.section == 'notes' && !widget.past) ...<Widget>[NSecondaryButton(label: s.drAddNote, onPressed: _addNote), const SizedBox(height: NSpace.sm)],
             if (widget.section == 'labs') ...<Widget>[NSecondaryButton(label: s.drRecommendTests, onPressed: _recommend), const SizedBox(height: NSpace.sm)],
+            // Spec 011 §7 "Who and when" 2: new advice from her profile, tied by the server to her latest consult with
+            // the member in progress or inside the window; refused otherwise with the server's words.
+            if (widget.section == 'prescriptions' && !widget.past) ...<Widget>[
+              NSecondaryButton(
+                label: s.drWriteAdvice,
+                onPressed: () async {
+                  await startAdviceFor(context, widget.memberId, repository: widget.repo);
+                  if (mounted) setState(() => _data = widget.repo.section(widget.memberId, widget.section));
+                },
+              ),
+              const SizedBox(height: NSpace.sm),
+            ],
             if (widget.section == 'care_plan')
               for (Json p in d.objs('plans'))
                 if (p.str('status') == 'in_review')
@@ -748,6 +762,36 @@ class _SectionState extends State<_Section> with AutomaticKeepAliveClientMixin<_
           ],
         );
       },
+    );
+  }
+
+  /// Signed and replaced wellness advice, each opening the read-only view with its document and correction (AC23).
+  Widget _advice(S s, Json d, Set<String> used) {
+    used.add('prescriptions');
+    final List<Json> rows = d.objs('prescriptions');
+    return CPanel(
+      title: s.drSecAdvice,
+      icon: Icons.spa_outlined,
+      child: rows.isEmpty
+          ? Text(s.drNoSignedAdvice, style: NType.bodySm.copyWith(color: NColors.inkMuted))
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (Json r in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: NSpace.xs),
+                    child: CRow(
+                      title: r.str('signedAt') == null ? s.drWellnessAdvice : s.drAdviceSignedOn(shortDate(context, r.str('signedAt')!)),
+                      subtitle: <String>[?r.str('doctor'), for (Json l in r.objs('lines')) ?l.str('name')].join(' · '),
+                      trailing: r.str('status') == 'replaced' ? CPill(s.drAdviceReplaced, tone: CTone.lavender) : null,
+                      onTap: () async {
+                        await openAdvice(context, r.str('id')!, repository: widget.repo);
+                        if (mounted) setState(() => _data = widget.repo.section(widget.memberId, widget.section));
+                      },
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 
