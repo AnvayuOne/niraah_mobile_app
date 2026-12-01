@@ -134,6 +134,9 @@ sealed class DietPlanState {
       caloriesHidden: j['caloriesHidden'] as bool,
       canMakeNewWeek: j['canMakeNewWeek'] as bool,
       days: <DietDay>[for (final dynamic d in j['days'] as List<dynamic>) DietDay.fromJson(d as Map<String, dynamic>)],
+      // A 30-day plan (2026-12-01); an older server sends a week without these.
+      lengthDays: (j['lengthDays'] as num?)?.toInt() ?? (j['days'] as List<dynamic>).length,
+      stillMaking: (j['stillMaking'] as bool?) ?? false,
     ),
     _ => DietUnavailable((j['message'] as String?) ?? ''),
   };
@@ -171,6 +174,8 @@ class DietReady extends DietPlanState {
     required this.caloriesHidden,
     required this.canMakeNewWeek,
     required this.days,
+    this.lengthDays = 7,
+    this.stillMaking = false,
   });
 
   final bool madeByModel;
@@ -180,6 +185,16 @@ class DietReady extends DietPlanState {
   final bool caloriesHidden;
   final bool canMakeNewWeek;
   final List<DietDay> days;
+
+  /// Days the plan covers (30), and whether the server is still making some of them (spec 010 §6a.2).
+  final int lengthDays;
+  final bool stillMaking;
+
+  /// Index in [days] of [today], or of the first day when today isn't in the plan.
+  int indexOf(DateTime today) {
+    final int i = days.indexWhere((DietDay d) => d.date.year == today.year && d.date.month == today.month && d.date.day == today.day);
+    return i < 0 ? 0 : i;
+  }
 }
 
 abstract interface class DietPlanRepository {
